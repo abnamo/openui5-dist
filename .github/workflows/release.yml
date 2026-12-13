@@ -55,7 +55,7 @@ jobs:
       - name: publish to GitHub Packages
         if: steps.published.outputs.yes != 'true' && env.PUBLISH == 'true'
         working-directory: ${{ runner.temp }}/package
-        run: npm publish --tag "$(jq -r --arg v "$VERSION" 'if any(.[]; .version == $v and .line == "latest") then "latest" else "v" + ($v | split(".")[:2] | join(".")) end' "$GITHUB_WORKSPACE/versions.json")" --registry https://npm.pkg.github.com
+        run: npm publish --tag "$(jq -r --arg v "$VERSION" '.[] | select(.version == $v) | if .line == "latest" then "latest" else "maintenance" end' "$GITHUB_WORKSPACE/versions.json")" --registry https://npm.pkg.github.com
       # npmjs, public, by trusted publishing: once the package exists there and trusts this workflow (repository
       # variable NPMJS_PUBLISH=true); its versions published only to GitHub Packages before are published again then
       - name: is it on npmjs?
@@ -69,4 +69,4 @@ jobs:
       - name: publish to npmjs
         if: vars.NPMJS_PUBLISH == 'true' && env.PUBLISH == 'true' && steps.npmjs.outputs.yes != 'true'
         working-directory: ${{ runner.temp }}/package
-        run: npm publish --tag "$(jq -r --arg v "$VERSION" 'if any(.[]; .version == $v and .line == "latest") then "latest" else "v" + ($v | split(".")[:2] | join(".")) end' "$GITHUB_WORKSPACE/versions.json")" --access public --registry https://registry.npmjs.org
+        run: npm publish --tag "$(jq -r --arg v "$VERSION" '.[] | select(.version == $v) | if .line == "latest" then "latest" else "maintenance" end' "$GITHUB_WORKSPACE/versions.json")" --access public --registry https://registry.npmjs.org
