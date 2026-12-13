@@ -35,7 +35,7 @@ writeFileSync(join(work, "ui5.yaml"), [
 writeFileSync(join(work, "webapp/manifest.json"), JSON.stringify({ "_version": "1.60.0",
 	"sap.app": { id: "build", type: "application" }, "sap.ui5": {} }));
 const started = Date.now();
-sh("npx", ["ui5", "build", "--all", "--dest", "dist"], work);
+sh("npx", ["ui5", "build", "--all", "--include-task", "generateVersionInfo", "--dest", "dist"], work);
 console.log(`built ${names.length} libraries in ${Math.round((Date.now() - started) / 1000)} s`);
 
 // the trim
@@ -62,16 +62,20 @@ function trim(dir) {
 const full = size(resources);
 trim(resources);
 
-// UI5 asks for its version info at start (sap-ui-version.json); UI5 Tooling does not write it for the framework:
-// as SAP's distribution has it, from the metadata, with the version each library was built at
-const core = JSON.parse(readFileSync(join(resources, "sap/ui/core/.library").replace(/\.library$/, "manifest.json"), "utf8"));
+// UI5 reads sap-ui-version.json at start: the libraries with their dependencies (manifestHints) and the components
+// inside them (components: library, hasOwnPreload). From it UI5 knows that a component without its own preload
+// comes with its library's preload, and asks for no Component-preload.js. UI5 Tooling writes it as for SAP's
+// distribution (generateVersionInfo), under the build project's name and version: the distribution's here.
+const core = JSON.parse(readFileSync(join(resources, "sap/ui/core/manifest.json"), "utf8"));
 if (core["sap.app"]?.applicationVersion?.version !== libraries["sap.ui.core"].version) {
 	throw new Error(`sap.ui.core was built at ${core["sap.app"]?.applicationVersion?.version}, not ${libraries["sap.ui.core"].version}`);
 }
-writeFileSync(join(resources, "sap-ui-version.json"), JSON.stringify({
-	name: "OpenUI5 Distribution", version,
-	libraries: names.filter((name) => existsSync(join(resources, ...name.split(".")))).map((name) => ({ name, version: libraries[name].version }))
-}, null, "\t") + "\n");
+const info = JSON.parse(readFileSync(join(resources, "sap-ui-version.json"), "utf8"));
+if (!Object.keys(info.components ?? {}).length) throw new Error("sap-ui-version.json lists no components");
+const off = info.libraries.filter((library) => library.version !== libraries[library.name]?.version);
+if (off.length) throw new Error(`sap-ui-version.json: ${off.map((l) => `${l.name} ${l.version}`).join(", ")} not as in the metadata`);
+writeFileSync(join(resources, "sap-ui-version.json"), JSON.stringify({ ...info, name: "OpenUI5 Distribution", version }, null, "\t") + "\n");
+console.log(`sap-ui-version.json: ${info.libraries.length} libraries, ${Object.keys(info.components).length} components`);
 
 // what it is
 for (const file of ["sap-ui-core.js", "sap/ui/core/library-preload.js", "sap/m/library-preload.js",
