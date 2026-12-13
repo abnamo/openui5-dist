@@ -89,7 +89,7 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
 	license: "Apache-2.0",
 	repository: { type: "git", url: "git+https://github.com/abnamo/openui5-dist.git" },
 	type: "module", exports: { ".": "./index.js", "./package.json": "./package.json" },
-	files: ["index.js", "resources", "LICENSE.txt", "NOTICE.txt", "THIRDPARTY.txt"]
+	files: ["index.js", "resources", "LICENSE.txt", "THIRDPARTY.txt"]
 }, null, 2) + "\n");
 writeFileSync(join(out, "index.js"), [
 	"// The folder to serve as UI5's resources/ (sap-ui-core.js, sap/m/library-preload.js ...).",
@@ -99,7 +99,7 @@ writeFileSync(join(out, "index.js"), [
 writeFileSync(join(out, "README.md"), readFileSync(join(here, "../README.md")));
 // OpenUI5's license files, from sap.ui.core as UI5 Tooling downloaded it
 const coreSource = join(process.env.UI5_DATA_DIR ?? join(homedir(), ".ui5"), "framework/packages/@openui5/sap.ui.core", version);
-for (const file of ["LICENSE.txt", "NOTICE.txt", "THIRDPARTY.txt"]) {
+for (const file of ["LICENSE.txt", "THIRDPARTY.txt"]) {
 	if (!existsSync(join(coreSource, file))) throw new Error(`missing: @openui5/sap.ui.core ${file}`);
 	writeFileSync(join(out, file), readFileSync(join(coreSource, file)));
 }
