@@ -1,30 +1,31 @@
 # openui5-dist
 
-OpenUI5 runtimes as SAP builds them, one container image per version, so pages and tests load UI5
-from where they run instead of a CDN.
+OpenUI5 built for serving, one npm package per version: `@abnamo/openui5@<version>` (npmjs, public; also on
+GitHub Packages), so pages and tests load UI5 from where they run instead of a CDN.
 
-- **What is in it:** `resources/` from SAP's `openui5-runtime-<version>.zip` (the GitHub release of
-  [SAP/openui5](https://github.com/SAP/openui5/releases)): library and component preloads, compiled themes,
-  CLDR data, texts. The debug sources (`-dbg` files) and source maps are left out: only
-  `sap-ui-debug=true` loads them.
-- **Versions:** the latest release and the long-term ones still maintained ([versions.json](versions.json)).
-  Each image is tagged with its version and its `major.minor`.
-- **Use it** by copying the files into your image and serving them:
+- **How it is built:** [scripts/build.mjs](scripts/build.mjs) builds every OpenUI5 library of the version from
+  npm (the `@openui5/*` sources) with UI5 Tooling: library and component preloads, compiled themes. Then it
+  trims what a page does not load: debug sources and source maps, right-to-left and `.less` theme files, themes
+  other than `sap_horizon` (and `base`), texts and CLDR data in languages other than English and German,
+  OPA/QUnit (`sap/ui/test`), the standalone card bundles.
+- **Versions:** the ones SAP maintains, each at its newest OpenUI5 patch on npm ([versions.json](versions.json)).
+  The SAPUI5 counterpart is internal.
+- **Use it:**
 
-  ```dockerfile
-  COPY --from=ghcr.io/abnamo/openui5:1.154.0 /resources /srv/ui5/1.154.0/resources
+  ```json
+  "dependencies": { "@abnamo/openui5": "1.154.0" }
   ```
 
-  ```html
-  <script id="sap-ui-bootstrap" src="/ui5/1.154.0/resources/sap-ui-core.js" data-sap-ui-async="true"></script>
+  ```js
+  import { resources } from "@abnamo/openui5";   // the folder to serve as /resources
   ```
 
 ## A new version
 
-Add it to versions.json (replace the patch of its line) and merge: CI fetches, checks and pushes the image.
+Add it to versions.json (replace the patch of its line) and merge: CI builds, checks and publishes it.
 One version without a change: run the `release` workflow with that version.
 
 ## License
 
 OpenUI5 is © SAP SE and others, under the Apache License 2.0: see LICENSE.txt, NOTICE.txt and
-THIRDPARTY.txt inside each image. This repository's own files: Apache License 2.0.
+THIRDPARTY.txt in each package. This repository's own files: Apache License 2.0.

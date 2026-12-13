@@ -1,5 +1,6 @@
-# One image per OpenUI5 version of versions.json (or the one asked for): ghcr.io/abnamo/openui5:<version>
-# and :<major.minor>. Built on every pull request, pushed from main when the tag is new.
+# One npm package per OpenUI5 version of versions.json (or the one asked for): @abnamo/openui5@<version> on GitHub
+# Packages and npmjs, built from npm with UI5 Tooling (scripts/build.mjs). Built on every pull request, published from main
+# when the version is new.
 name: release
 
 on:
@@ -9,12 +10,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "One OpenUI5 version (a release of SAP/openui5); empty: all of versions.json"
+        description: "One OpenUI5 version (as on npm, @openui5/sap.ui.core); empty: all of versions.json"
         required: false
 
 env:
   NODE_VERSION: "26"
-  IMAGE: ghcr.io/abnamo/openui5
 
 jobs:
   versions:
@@ -28,39 +28,45 @@ jobs:
         run: |
           if [ -n "$ASKED" ]; then jq -nc --arg v "$ASKED" '[$v]'; else jq -c '[.[].version]' versions.json; fi | sed 's/^/list=/' >> "$GITHUB_OUTPUT"
 
-  image:
+  package:
     needs: versions
     runs-on: ubuntu-latest
-    permissions: { contents: read, packages: write }
+    permissions: { contents: read, packages: write, id-token: write }
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.versions.outputs.list) }}
     env:
       VERSION: ${{ matrix.version }}
-      PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: "${{ env.NODE_VERSION }}" }
-      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        with: { node-version: "${{ env.NODE_VERSION }}", registry-url: "https://npm.pkg.github.com", scope: "@abnamo" }
       - name: is it published?
         id: published
         run: |
-          if docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"; echo "$IMAGE:$VERSION is published"; fi
-      - name: fetch SAP's runtime
-        if: steps.published.outputs.yes != 'true' || env.PUSH != 'true'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: scripts/fetch.sh "$VERSION" dist
+          if npm view "@abnamo/openui5@$VERSION" version >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"; echo "@abnamo/openui5@$VERSION is published"; fi
       - name: build
-        if: steps.published.outputs.yes != 'true' || env.PUSH != 'true'
+        if: steps.published.outputs.yes != 'true' || env.PUBLISH != 'true'
+        run: node scripts/build.mjs "$VERSION" "$RUNNER_TEMP/package"
+      - name: publish to GitHub Packages
+        if: steps.published.outputs.yes != 'true' && env.PUBLISH == 'true'
+        working-directory: ${{ runner.temp }}/package
+        run: npm publish --registry https://npm.pkg.github.com
+      # npmjs, public, by trusted publishing: once the package exists there and trusts this workflow (repository
+      # variable NPMJS_PUBLISH=true); its versions published only to GitHub Packages before are published again then
+      - name: is it on npmjs?
+        id: npmjs
+        if: vars.NPMJS_PUBLISH == 'true' && env.PUBLISH == 'true'
         run: |
-          minor="${VERSION%.*}"
-          docker build --build-arg VERSION="$VERSION" -t "$IMAGE:$VERSION" -t "$IMAGE:$minor" .
-          docker image ls "$IMAGE"
-      - name: push
-        if: steps.published.outputs.yes != 'true' && env.PUSH == 'true'
-        run: |
-          docker push "$IMAGE:$VERSION"
-          docker push "$IMAGE:${VERSION%.*}"
+          if npm view "@abnamo/openui5@$VERSION" version --registry https://registry.npmjs.org >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - name: build (for npmjs)
+        if: vars.NPMJS_PUBLISH == 'true' && env.PUBLISH == 'true' && steps.npmjs.outputs.yes != 'true' && steps.published.outputs.yes == 'true'
+        run: node scripts/build.mjs "$VERSION" "$RUNNER_TEMP/package"
+      - name: publish to npmjs
+        if: vars.NPMJS_PUBLISH == 'true' && env.PUBLISH == 'true' && steps.npmjs.outputs.yes != 'true'
+        working-directory: ${{ runner.temp }}/package
+        run: npm publish --access public --registry https://registry.npmjs.org
