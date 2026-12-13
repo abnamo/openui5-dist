@@ -1,0 +1,6 @@
+[
+	{ "version": "1.154.0", "line": "latest" },
+	{ "version": "1.148.11", "line": "LTS" },
+	{ "version": "1.136.22", "line": "LTS" },
+	{ "version": "1.120.51", "line": "LTS" }
+]

@@ -1,0 +1,66 @@
+# One image per OpenUI5 version of versions.json (or the one asked for): ghcr.io/abnamo/openui5:<version>
+# and :<major.minor>. Built on every pull request, pushed from main when the tag is new.
+name: release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "One OpenUI5 version (a release of SAP/openui5); empty: all of versions.json"
+        required: false
+
+env:
+  NODE_VERSION: "26"
+  IMAGE: ghcr.io/abnamo/openui5
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        env: { ASKED: "${{ inputs.version }}" }
+        run: |
+          if [ -n "$ASKED" ]; then jq -nc --arg v "$ASKED" '[$v]'; else jq -c '[.[].version]' versions.json; fi | sed 's/^/list=/' >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: versions
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.versions.outputs.list) }}
+    env:
+      VERSION: ${{ matrix.version }}
+      PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: is it published?
+        id: published
+        run: |
+          if docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"; echo "$IMAGE:$VERSION is published"; fi
+      - name: fetch SAP's runtime
+        if: steps.published.outputs.yes != 'true' || env.PUSH != 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: scripts/fetch.sh "$VERSION" dist
+      - name: build
+        if: steps.published.outputs.yes != 'true' || env.PUSH != 'true'
+        run: |
+          minor="${VERSION%.*}"
+          docker build --build-arg VERSION="$VERSION" -t "$IMAGE:$VERSION" -t "$IMAGE:$minor" .
+          docker image ls "$IMAGE"
+      - name: push
+        if: steps.published.outputs.yes != 'true' && env.PUSH == 'true'
+        run: |
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:${VERSION%.*}"
