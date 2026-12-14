@@ -28,26 +28,33 @@ One version without a change: run the `release` workflow with that version.
 ## Publishing
 
 The repository is not the package: its package.json is `private`, so `npm publish` here refuses. Each version
-is built into a folder of its own, and that folder is published:
+is built into a folder of its own, and that folder is published (here to GitHub Packages; npmjs: below):
 
 ```sh
-npm run build -- 1.154.0 dist/1.154.0          # about 6 GB of memory: NODE_OPTIONS=--max-old-space-size=6144
-npm publish dist/1.154.0 --tag latest          # the newest line; the others: --tag maintenance
+NODE_OPTIONS=--max-old-space-size=6144 npm run build -- 1.154.0 dist/1.154.0
+npm publish dist/1.154.0 --tag latest --registry https://npm.pkg.github.com        # the newest version
+npm publish dist/1.148.11 --tag maintenance --registry https://npm.pkg.github.com  # any other version
 ```
 
 CI does this on main ([release.yml](.github/workflows/release.yml)) for every version of versions.json that is
 not published yet: to GitHub Packages, and to npmjs once the repository variable `NPMJS_PUBLISH` is `true`.
 
 **The first publish to npmjs is by hand,** once: npm's trusted publishing can only be set up for a package that
-exists.
+exists. As a member of the `abnamo` organization on npmjs:
 
-1. `npm login` as a member of the `abnamo` organization on npmjs (it owns the `@abnamo` scope there).
-2. Build and publish the newest version as above, with `--registry https://registry.npmjs.org` (the package's
-   `publishConfig` makes it public).
-3. On npmjs, the package's Settings → Trusted publishing: GitHub Actions, repository `abnamo/openui5-dist`,
-   workflow `release.yml`.
-4. `gh variable set NPMJS_PUBLISH -R abnamo/openui5-dist --body true`. The next run on main publishes the other
-   versions to npmjs (run the `release` workflow to start it without a change).
+```sh
+npm login --registry https://registry.npmjs.org
+NODE_OPTIONS=--max-old-space-size=6144 npm run build -- 1.154.0 dist/1.154.0
+npm publish dist/1.154.0 --tag latest --registry https://registry.npmjs.org
+```
+
+Then on https://www.npmjs.com/package/@abnamo/openui5/access → Trusted publishing: GitHub Actions, repository
+`abnamo/openui5-dist`, workflow `release.yml`. And let CI publish the other versions to npmjs:
+
+```sh
+gh variable set NPMJS_PUBLISH -R abnamo/openui5-dist --body true
+gh workflow run release -R abnamo/openui5-dist
+```
 
 ## License
 
