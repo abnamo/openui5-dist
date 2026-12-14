@@ -57,6 +57,12 @@ function trim(dir) {
 		const cldr = /(^|\/)cldr\/[^/]+\.json$/.test(rel) && !/^(en|de)(_[A-Za-z]+)*\.json$/.test(name);
 		if (/-dbg\./.test(name) || name.endsWith(".map") || /-RTL\.css$/.test(name) || name.endsWith(".less") ||
 			text || cldr || /^sap-ui-integration.*\.js$/.test(rel)) rmSync(path);
+		// the source maps are gone, so are the comments pointing at them (else devtools asks for each: 404)
+		else if (name.endsWith(".js")) {
+			const js = readFileSync(path, "utf8");
+			const without = js.replace(/^\/\/# sourceMappingURL=\S+\.map[ \t]*$/gm, "");
+			if (without !== js) writeFileSync(path, without);
+		}
 	}
 }
 const full = size(resources);
