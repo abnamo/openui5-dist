@@ -2,11 +2,11 @@
 // npm package @abnamo/openui5@<version>: every OpenUI5 library (the @openui5/* ones of @sapui5/distribution-metadata), with library
 // and component preloads and compiled themes, then trimmed to what a page loads:
 //   out: debug sources and source maps (-dbg, *.map), right-to-left and .less theme files, themes other than
-//   sap_horizon (and base, which it builds on), texts and CLDR data in languages other than English and German,
+//   the Horizon family (sap_horizon, _dark, _hcb, _hcw; and base, which they build on), texts and CLDR data in languages other than English and German,
 //   OPA/QUnit (sap/ui/test) and the standalone card bundles (sap-ui-integration*.js).
 // Usage: node scripts/build.mjs <version> <folder>   (the package is written to <folder>)
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +40,8 @@ console.log(`built ${names.length} libraries in ${Math.round((Date.now() - start
 
 // the trim
 const resources = join(work, "dist/resources");
+// the Horizon family: light, dark and the two high-contrast themes (and base, which they build on)
+const HORIZON = ["base", "sap_horizon", "sap_horizon_dark", "sap_horizon_hcb", "sap_horizon_hcw"];
 const ENGLISH_GERMAN = /_(en|de)(_[A-Za-z]+)*\.properties$/;
 const size = (path) => statSync(path).isDirectory()
 	? readdirSync(path).reduce((sum, name) => sum + size(join(path, name)), 0) : statSync(path).size;
@@ -49,7 +51,7 @@ function trim(dir) {
 		const rel = path.slice(resources.length + 1);
 		if (statSync(path).isDirectory()) {
 			const theme = /(^|\/)themes\/([^/]+)$/.exec(rel)?.[2];
-			if ((theme && theme !== "base" && theme !== "sap_horizon") || rel === "sap/ui/test") rmSync(path, { recursive: true });
+			if ((theme && !HORIZON.includes(theme)) || rel === "sap/ui/test") rmSync(path, { recursive: true });
 			else trim(path);
 			continue;
 		}
@@ -57,6 +59,12 @@ function trim(dir) {
 		const cldr = /(^|\/)cldr\/[^/]+\.json$/.test(rel) && !/^(en|de)(_[A-Za-z]+)*\.json$/.test(name);
 		if (/-dbg\./.test(name) || name.endsWith(".map") || /-RTL\.css$/.test(name) || name.endsWith(".less") ||
 			text || cldr || /^sap-ui-integration.*\.js$/.test(rel)) rmSync(path);
+		// the source maps are gone, so are the comments pointing at them (else devtools asks for each: 404)
+		else if (name.endsWith(".js")) {
+			const js = readFileSync(path, "utf8");
+			const without = js.replace(/^\/\/# sourceMappingURL=\S+\.map[ \t]*$/gm, "");
+			if (without !== js) writeFileSync(path, without);
+		}
 	}
 }
 const full = size(resources);
@@ -90,10 +98,18 @@ renameSync(resources, join(out, "resources"));
 writeFileSync(join(out, "package.json"), JSON.stringify({
 	name: "@abnamo/openui5", version,
 	description: `OpenUI5 ${version} built for serving: preloads, sap_horizon, English and German; no debug sources`,
-	license: "Apache-2.0",
+	keywords: ["openui5", "ui5", "runtime", "resources", "offline"],
+	homepage: "https://github.com/abnamo/openui5-dist#readme",
+	bugs: { url: "https://github.com/abnamo/openui5-dist/issues" },
 	repository: { type: "git", url: "git+https://github.com/abnamo/openui5-dist.git" },
-	type: "module", exports: { ".": "./index.js", "./package.json": "./package.json" },
-	files: ["index.js", "resources", "LICENSE.txt", "THIRDPARTY.txt"]
+	license: "Apache-2.0",
+	author: "abnamo (https://github.com/abnamo)",
+	contributors: ["SAP SE (https://www.sap.com): OpenUI5"],
+	type: "module",
+	exports: { ".": "./index.js", "./package.json": "./package.json" },
+	files: ["index.js", "resources", "LICENSE.txt", "THIRDPARTY.txt", "LICENSES"],
+	engines: { node: ">=26" },
+	publishConfig: { access: "public" }
 }, null, 2) + "\n");
 writeFileSync(join(out, "index.js"), [
 	"// The folder to serve as UI5's resources/ (sap-ui-core.js, sap/m/library-preload.js ...).",
@@ -101,11 +117,12 @@ writeFileSync(join(out, "index.js"), [
 	"export const resources = fileURLToPath(new URL(\"./resources/\", import.meta.url));",
 	`export const version = ${JSON.stringify(version)};`, ""].join("\n"));
 writeFileSync(join(out, "README.md"), readFileSync(join(here, "../README.md")));
-// OpenUI5's license files, from sap.ui.core as UI5 Tooling downloaded it
+// OpenUI5's license files, from sap.ui.core as UI5 Tooling downloaded it: every OpenUI5 library ships the same
+// LICENSE.txt, THIRDPARTY.txt (the third-party parts of all libraries) and LICENSES/ (the texts THIRDPARTY.txt names)
 const coreSource = join(process.env.UI5_DATA_DIR ?? join(homedir(), ".ui5"), "framework/packages/@openui5/sap.ui.core", version);
-for (const file of ["LICENSE.txt", "THIRDPARTY.txt"]) {
+for (const file of ["LICENSE.txt", "THIRDPARTY.txt", "LICENSES"]) {
 	if (!existsSync(join(coreSource, file))) throw new Error(`missing: @openui5/sap.ui.core ${file}`);
-	writeFileSync(join(out, file), readFileSync(join(coreSource, file)));
+	cpSync(join(coreSource, file), join(out, file), { recursive: true });
 }
 rmSync(work, { recursive: true, force: true });
 // what is left, by library (the largest first)
