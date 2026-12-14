@@ -2,7 +2,7 @@
 // npm package @abnamo/openui5@<version>: every OpenUI5 library (the @openui5/* ones of @sapui5/distribution-metadata), with library
 // and component preloads and compiled themes, then trimmed to what a page loads:
 //   out: debug sources and source maps (-dbg, *.map), right-to-left and .less theme files, themes other than
-//   sap_horizon (and base, which it builds on), texts and CLDR data in languages other than English and German,
+//   the Horizon family (sap_horizon, _dark, _hcb, _hcw; and base, which they build on), texts and CLDR data in languages other than English and German,
 //   OPA/QUnit (sap/ui/test) and the standalone card bundles (sap-ui-integration*.js).
 // Usage: node scripts/build.mjs <version> <folder>   (the package is written to <folder>)
 import { execFileSync } from "node:child_process";
@@ -40,6 +40,8 @@ console.log(`built ${names.length} libraries in ${Math.round((Date.now() - start
 
 // the trim
 const resources = join(work, "dist/resources");
+// the Horizon family: light, dark and the two high-contrast themes (and base, which they build on)
+const HORIZON = ["base", "sap_horizon", "sap_horizon_dark", "sap_horizon_hcb", "sap_horizon_hcw"];
 const ENGLISH_GERMAN = /_(en|de)(_[A-Za-z]+)*\.properties$/;
 const size = (path) => statSync(path).isDirectory()
 	? readdirSync(path).reduce((sum, name) => sum + size(join(path, name)), 0) : statSync(path).size;
@@ -49,7 +51,7 @@ function trim(dir) {
 		const rel = path.slice(resources.length + 1);
 		if (statSync(path).isDirectory()) {
 			const theme = /(^|\/)themes\/([^/]+)$/.exec(rel)?.[2];
-			if ((theme && theme !== "base" && theme !== "sap_horizon") || rel === "sap/ui/test") rmSync(path, { recursive: true });
+			if ((theme && !HORIZON.includes(theme)) || rel === "sap/ui/test") rmSync(path, { recursive: true });
 			else trim(path);
 			continue;
 		}

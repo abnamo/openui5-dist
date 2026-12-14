@@ -14,10 +14,11 @@ import { resources, version } from "@abnamo/openui5";   // resources: the folder
 ## What is in a package
 
 [scripts/build.mjs](scripts/build.mjs) builds every OpenUI5 library of the version from npm (the `@openui5/*`
-sources) with UI5 Tooling: library and component preloads, compiled themes, `sap-ui-version.json`. Then it
-trims what a page does not load: debug sources and source maps, right-to-left and `.less` theme files, themes
-other than `sap_horizon` (and `base`), texts and CLDR data in languages other than English and German, OPA/QUnit
-(`sap/ui/test`) and the standalone card bundles.
+sources) with UI5 Tooling: library and component preloads, compiled themes, `sap-ui-version.json`. Then it trims
+what a page does not load: debug sources and source maps, right-to-left and `.less` theme files, themes other
+than the Horizon family (`sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`; and `base`),
+texts and CLDR data in languages other than English and German, OPA/QUnit (`sap/ui/test`) and the standalone
+card bundles.
 
 Published versions: the ones SAP maintains, each at its newest patch ([versions.json](versions.json)). The
 `latest` tag is the newest; the others carry `maintenance`.
