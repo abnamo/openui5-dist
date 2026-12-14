@@ -32,8 +32,8 @@ is built into a folder of its own, and that folder is published (here to GitHub 
 
 ```sh
 NODE_OPTIONS=--max-old-space-size=6144 npm run build -- 1.154.0 dist/1.154.0
-npm publish dist/1.154.0 --tag latest --registry https://npm.pkg.github.com        # the newest version
-npm publish dist/1.148.11 --tag maintenance --registry https://npm.pkg.github.com  # any other version
+npm publish ./dist/1.154.0 --tag latest --registry https://npm.pkg.github.com        # the newest version
+npm publish ./dist/1.148.11 --tag maintenance --registry https://npm.pkg.github.com  # any other version
 ```
 
 CI does this on main ([release.yml](.github/workflows/release.yml)) for every version of versions.json that is
@@ -45,7 +45,7 @@ exists. As a member of the `abnamo` organization on npmjs:
 ```sh
 npm login --registry https://registry.npmjs.org
 NODE_OPTIONS=--max-old-space-size=6144 npm run build -- 1.154.0 dist/1.154.0
-npm publish dist/1.154.0 --tag latest --registry https://registry.npmjs.org
+npm publish ./dist/1.154.0 --tag latest --registry https://registry.npmjs.org
 ```
 
 Then on https://www.npmjs.com/package/@abnamo/openui5/access → Trusted publishing: GitHub Actions, repository
