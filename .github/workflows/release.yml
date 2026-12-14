@@ -13,6 +13,8 @@ on:
         description: "One OpenUI5 version (as on npm, @openui5/sap.ui.core); empty: all of versions.json"
         required: false
 
+permissions: { contents: read }
+
 env:
   NODE_VERSION: "26"
 
@@ -28,7 +30,28 @@ jobs:
         run: |
           if [ -n "$ASKED" ]; then jq -nc --arg v "$ASKED" '[$v]'; else jq -c '[.[].version]' versions.json; fi | sed 's/^/list=/' >> "$GITHUB_OUTPUT"
 
+  # a pull request: the build only, with read access (it may come from anyone's fork); nothing is published
+  check:
+    if: github.event_name == 'pull_request'
+    needs: versions
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.versions.outputs.list) }}
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - name: build
+        run: node scripts/build.mjs "${{ matrix.version }}" "$RUNNER_TEMP/package"
+
+  # main (and the release workflow run by hand): build what is not published yet, and publish it
   package:
+    if: github.event_name != 'pull_request'
     needs: versions
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write, id-token: write }
