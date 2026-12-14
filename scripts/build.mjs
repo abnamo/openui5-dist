@@ -6,7 +6,7 @@
 //   OPA/QUnit (sap/ui/test) and the standalone card bundles (sap-ui-integration*.js).
 // Usage: node scripts/build.mjs <version> <folder>   (the package is written to <folder>)
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,10 +90,18 @@ renameSync(resources, join(out, "resources"));
 writeFileSync(join(out, "package.json"), JSON.stringify({
 	name: "@abnamo/openui5", version,
 	description: `OpenUI5 ${version} built for serving: preloads, sap_horizon, English and German; no debug sources`,
-	license: "Apache-2.0",
+	keywords: ["openui5", "ui5", "runtime", "resources", "offline"],
+	homepage: "https://github.com/abnamo/openui5-dist#readme",
+	bugs: { url: "https://github.com/abnamo/openui5-dist/issues" },
 	repository: { type: "git", url: "git+https://github.com/abnamo/openui5-dist.git" },
-	type: "module", exports: { ".": "./index.js", "./package.json": "./package.json" },
-	files: ["index.js", "resources", "LICENSE.txt", "THIRDPARTY.txt"]
+	license: "Apache-2.0",
+	author: "abnamo (https://github.com/abnamo)",
+	contributors: ["SAP SE (https://www.sap.com): OpenUI5"],
+	type: "module",
+	exports: { ".": "./index.js", "./package.json": "./package.json" },
+	files: ["index.js", "resources", "LICENSE.txt", "THIRDPARTY.txt", "LICENSES"],
+	engines: { node: ">=26" },
+	publishConfig: { access: "public" }
 }, null, 2) + "\n");
 writeFileSync(join(out, "index.js"), [
 	"// The folder to serve as UI5's resources/ (sap-ui-core.js, sap/m/library-preload.js ...).",
@@ -101,11 +109,12 @@ writeFileSync(join(out, "index.js"), [
 	"export const resources = fileURLToPath(new URL(\"./resources/\", import.meta.url));",
 	`export const version = ${JSON.stringify(version)};`, ""].join("\n"));
 writeFileSync(join(out, "README.md"), readFileSync(join(here, "../README.md")));
-// OpenUI5's license files, from sap.ui.core as UI5 Tooling downloaded it
+// OpenUI5's license files, from sap.ui.core as UI5 Tooling downloaded it: every OpenUI5 library ships the same
+// LICENSE.txt, THIRDPARTY.txt (the third-party parts of all libraries) and LICENSES/ (the texts THIRDPARTY.txt names)
 const coreSource = join(process.env.UI5_DATA_DIR ?? join(homedir(), ".ui5"), "framework/packages/@openui5/sap.ui.core", version);
-for (const file of ["LICENSE.txt", "THIRDPARTY.txt"]) {
+for (const file of ["LICENSE.txt", "THIRDPARTY.txt", "LICENSES"]) {
 	if (!existsSync(join(coreSource, file))) throw new Error(`missing: @openui5/sap.ui.core ${file}`);
-	writeFileSync(join(out, file), readFileSync(join(coreSource, file)));
+	cpSync(join(coreSource, file), join(out, file), { recursive: true });
 }
 rmSync(work, { recursive: true, force: true });
 // what is left, by library (the largest first)

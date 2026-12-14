@@ -1,0 +1,22 @@
+{
+	"name": "openui5-dist",
+	"private": true,
+	"description": "Builds and publishes @abnamo/openui5, one npm package per OpenUI5 version (this repository root is not published)",
+	"homepage": "https://github.com/abnamo/openui5-dist#readme",
+	"bugs": {
+		"url": "https://github.com/abnamo/openui5-dist/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/abnamo/openui5-dist.git"
+	},
+	"license": "Apache-2.0",
+	"author": "abnamo (https://github.com/abnamo)",
+	"type": "module",
+	"scripts": {
+		"build": "node scripts/build.mjs"
+	},
+	"engines": {
+		"node": ">=26"
+	}
+}
