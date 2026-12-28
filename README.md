@@ -69,8 +69,8 @@ checks) before publishing.
 
 Add the version to versions.json (replace the patch of its line) and merge: CI
 ([release.yml](.github/workflows/release.yml)) builds every version that is not published yet and publishes it
-to npmjs (trusted publishing) and to the abnamo organization's GitHub Packages. One version without a change:
-run the `release` workflow with that version.
+to npmjs (trusted publishing), and the `latest` line also to the abnamo organization's GitHub Packages. One
+version without a change: run the `release` workflow with that version.
 
 ## License
 
